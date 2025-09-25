@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dice Throw with Sum</title>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: #fff;
+      overflow: hidden;
+    }
+
+    /* Grid background */
+    body::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: 
+        linear-gradient(to right, rgba(0,0,0,0.1) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0,0,0,0.1) 1px, transparent 1px);
+      background-size: 40px 40px;
+      z-index: -1;
+    }
+
+    .dice-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 70%;
+      max-width: 800px;
+    }
+
+    .cube-container {
+      perspective: 1000px;
+      width: 180px;
+      height: 180px;
+    }
+
+    .cube {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transform: rotateX(-20deg) rotateY(20deg);
+      transition: transform 2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .face {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border: 2px solid rgba(0,0,0,0.2);
+      box-sizing: border-box;
+      opacity: 0.9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: Arial, sans-serif;
+      font-size: 50px;
+      font-weight: bold;
+    }
+
+    .face span {
+      color: black;
+    }
+
+    /* Depth = 90px since cube 180px */
+    .front  { background: red;    transform: translateZ(90px); }
+    .back   { background: yellow; transform: rotateY(180deg) translateZ(90px); }
+    .right  { background: orange; transform: rotateY(90deg) translateZ(90px); }
+    .left   { background: green;  transform: rotateY(-90deg) translateZ(90px); }
+    .top    { background: blue;   transform: rotateX(90deg) translateZ(90px); }
+    .bottom { background: purple; transform: rotateX(-90deg) translateZ(90px); }
+
+    /* Blinking animation only for numbers */
+    @keyframes blink {
+      0%, 50%, 100% { opacity: 1; }
+      25%, 75% { opacity: 0; }
+    }
+
+    .blink {
+      animation: blink 0.6s linear 3;
+    }
+
+    /* Controls styling */
+    .controls {
+      margin-top: 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    button {
+      padding: 10px 20px;
+      font-size: 18px;
+      font-family: Arial, sans-serif;
+      background: white;
+      border: 2px solid black;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button:hover {
+      background: #eee;
+    }
+
+    /* Sum box */
+    .sum-box {
+      border: 2px solid black;
+      padding: 10px 20px;
+      font-family: Arial, sans-serif;
+      font-size: 20px;
+      background: #fafafa;
+      text-align: center;
+      min-width: 100px;
+    }
+
+    .sum-box h2 {
+      margin: 0 0 10px 0;
+    }
+
+    @media (max-width: 600px) {
+      .dice-row {
+        flex-direction: column;
+        gap: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="dice-row">
+    <div class="cube-container">
+      <div class="cube" id="cube1">
+        <div class="face front"><span>1</span></div>
+        <div class="face back"><span>2</span></div>
+        <div class="face right"><span>3</span></div>
+        <div class="face left"><span>4</span></div>
+        <div class="face top"><span>5</span></div>
+        <div class="face bottom"><span>6</span></div>
+      </div>
+    </div>
+
+    <div class="cube-container">
+      <div class="cube" id="cube2">
+        <div class="face front"><span>1</span></div>
+        <div class="face back"><span>2</span></div>
+        <div class="face right"><span>3</span></div>
+        <div class="face left"><span>4</span></div>
+        <div class="face top"><span>5</span></div>
+        <div class="face bottom"><span>6</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="throwBtn">Throw the Dices</button>
+    <div class="sum-box">
+      <h2>Sum</h2>
+      <div id="sumResult">–</div>
+    </div>
+  </div>
+
+  <script>
+    const cubes = [document.getElementById('cube1'), document.getElementById('cube2')];
+    const sumResult = document.getElementById('sumResult');
+
+    // orientation map: number -> [xRotation, yRotation]
+    const orientations = {
+      1: [0, 0],          // front
+      2: [0, 180],        // back
+      3: [0, -90],        // right
+      4: [0, 90],         // left
+      5: [-90, 0],        // top
+      6: [90, 0]          // bottom
+    };
+
+    function rollCube(cube) {
+      const number = Math.floor(Math.random() * 6) + 1;
+      const [x, y] = orientations[number];
+
+      // Add multiple spins before final position
+      const spinsX = Math.floor(Math.random() * 4) * 360;
+      const spinsY = Math.floor(Math.random() * 4) * 360;
+
+      const finalX = x + spinsX;
+      const finalY = y + spinsY;
+
+      cube.style.transform = `rotateX(${finalX}deg) rotateY(${finalY}deg)`;
+
+      // Highlight the front number after spin
+      setTimeout(() => {
+        const frontSpan = cube.querySelector('.front span');
+        frontSpan.textContent = number;
+        frontSpan.classList.remove('blink'); // reset
+        void frontSpan.offsetWidth;          // reflow to restart animation
+        frontSpan.classList.add('blink');
+      }, 2000); // matches transition duration
+
+      return number;
+    }
+
+    document.getElementById('throwBtn').addEventListener('click', () => {
+      let results = [];
+      cubes.forEach(cube => results.push(rollCube(cube)));
+
+      setTimeout(() => {
